@@ -1,0 +1,201 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard K PLUS</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css" rel="stylesheet">
+</head>
+<body class="bg-gray-100 min-h-screen flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-xl p-8 max-w-md w-full relative">
+        
+        <!-- En-tête -->
+        <div class="text-center mb-8 mt-4">
+            <div class="bg-green-100 text-green-600 rounded-full w-16 h-16 flex items-center justify-center mx-auto mb-4">
+                <i class="fas fa-wallet text-2xl"></i>
+            </div>
+            <h1 class="text-2xl font-bold text-gray-800">Total Deposits</h1>
+            <p class="text-gray-500 text-sm mt-1">Account: xxx-x-x2716-x</p>
+        </div>
+
+        <!-- Affichage du montant -->
+        <div class="bg-gray-50 rounded-xl p-6 text-center mb-8 border border-gray-100">
+            <span class="text-5xl font-extrabold text-green-600" id="totalAmount">0.00</span>
+            <span class="text-xl text-gray-500 font-semibold ml-2">Baht</span>
+        </div>
+
+        <!-- SECTION 1 : Bouton Admin Initial -->
+        <div id="adminBtnSection" class="text-center border-t border-gray-200 pt-6">
+            <button onclick="showLogin()" class="text-gray-500 hover:text-gray-800 font-medium transition duration-200">
+                <i class="fas fa-cog mr-2"></i>Admin
+            </button>
+        </div>
+
+        <!-- SECTION 2 : Login Admin (Cachée par défaut) -->
+        <div id="loginSection" class="hidden border-t border-gray-200 pt-6">
+            <div class="flex gap-2">
+                <input type="password" id="adminPassword" placeholder="Enter Admin Password" 
+                    class="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-gray-500">
+                <button onclick="verifyPassword()" 
+                    class="bg-gray-800 hover:bg-gray-900 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                    Login
+                </button>
+            </div>
+            <p id="loginError" class="text-sm mt-2 text-red-500 font-medium hidden">Please contact admin</p>
+        </div>
+
+        <!-- SECTION 3 : Panneau Admin (Caché par défaut) -->
+        <div id="adminPanel" class="hidden border-t border-gray-200 pt-6" onmousemove="resetTimer()" onkeypress="resetTimer()">
+            <div class="flex justify-between items-center mb-4">
+                <h2 class="text-sm font-bold text-gray-700">Admin Panel</h2>
+                
+                <div class="flex gap-2">
+                    <!-- Bouton de téléchargement -->
+                    <a id="downloadBtn" href="#" class="bg-blue-100 text-blue-700 hover:bg-blue-200 px-3 py-1 rounded-md text-sm font-semibold transition duration-200">
+                        <i class="fas fa-download"></i> log
+                    </a>
+                    <!-- Bouton de déconnexion -->
+                    <button onclick="logout()" class="bg-red-100 text-red-700 hover:bg-red-200 px-3 py-1 rounded-md text-sm font-semibold transition duration-200" title="Logout">
+                        <i class="fas fa-sign-out-alt"></i>
+                    </button>
+                </div>
+            </div>
+            
+            <div class="flex gap-2">
+                <input type="number" id="newAmount" step="0.01" placeholder="Enter new amount..." 
+                    class="flex-1 border border-gray-300 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-green-500">
+                <button onclick="setAmount()" 
+                    class="bg-green-600 hover:bg-green-700 text-white font-semibold py-2 px-4 rounded-lg transition duration-200">
+                    Update
+                </button>
+            </div>
+            <p id="statusMsg" class="text-sm mt-2 hidden font-medium"></p>
+        </div>
+
+    </div>
+
+    <script>
+        let currentPassword = "";
+        let logoutTimer;
+
+        // Récupérer le montant actuel
+        async function fetchAmount() {
+            try {
+                const response = await fetch('/api/data');
+                const data = await response.json();
+                document.getElementById('totalAmount').innerText = data.total_amount.toFixed(2);
+            } catch (error) {
+                console.error('Error fetching data:', error);
+            }
+        }
+
+        // Afficher la zone de mot de passe
+        function showLogin() {
+            document.getElementById('adminBtnSection').classList.add('hidden');
+            document.getElementById('loginSection').classList.remove('hidden');
+            document.getElementById('adminPassword').focus();
+        }
+
+        // Gérer la déconnexion
+        function logout() {
+            currentPassword = "";
+            clearTimeout(logoutTimer);
+            
+            // Cacher le panneau admin et réafficher le bouton initial
+            document.getElementById('adminPanel').classList.add('hidden');
+            document.getElementById('adminBtnSection').classList.remove('hidden');
+            
+            // Vider les champs
+            document.getElementById('adminPassword').value = '';
+            document.getElementById('newAmount').value = '';
+            document.getElementById('statusMsg').classList.add('hidden');
+        }
+
+        // Réinitialiser le minuteur de 30 secondes
+        function resetTimer() {
+            if (currentPassword !== "") {
+                clearTimeout(logoutTimer);
+                logoutTimer = setTimeout(logout, 30000); // 30000 ms = 30 secondes
+            }
+        }
+
+        // Vérifier le mot de passe
+        async function verifyPassword() {
+            const passwordVal = document.getElementById('adminPassword').value;
+            const errorMsg = document.getElementById('loginError');
+            
+            try {
+                const response = await fetch('/api/verify', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ password: passwordVal })
+                });
+                
+                if (response.ok) {
+                    currentPassword = passwordVal;
+                    errorMsg.classList.add('hidden');
+                    document.getElementById('loginSection').classList.add('hidden');
+                    document.getElementById('adminPanel').classList.remove('hidden');
+                    
+                    document.getElementById('downloadBtn').href = `/download?pwd=${encodeURIComponent(passwordVal)}`;
+                    
+                    // Démarrer le minuteur d'auto-déconnexion
+                    resetTimer();
+                } else {
+                    errorMsg.classList.remove('hidden');
+                }
+            } catch (error) {
+                errorMsg.classList.remove('hidden');
+            }
+        }
+
+        // Permettre de valider le mot de passe avec la touche "Entrée"
+        document.getElementById('adminPassword').addEventListener('keypress', function (e) {
+            if (e.key === 'Enter') verifyPassword();
+        });
+
+        // Changer le montant
+        async function setAmount() {
+            const inputVal = document.getElementById('newAmount').value;
+            const statusMsg = document.getElementById('statusMsg');
+
+            if (inputVal === '') return;
+
+            try {
+                const response = await fetch('/api/data', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ 
+                        new_amount: parseFloat(inputVal),
+                        password: currentPassword 
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok && data.status === 'success') {
+                    document.getElementById('totalAmount').innerText = data.total_amount.toFixed(2);
+                    document.getElementById('newAmount').value = '';
+                    
+                    statusMsg.innerText = "Amount updated successfully!";
+                    statusMsg.className = "text-sm mt-2 text-green-600";
+                } else {
+                    statusMsg.innerText = data.message || "Error updating amount.";
+                    statusMsg.className = "text-sm mt-2 text-red-500";
+                }
+                
+                statusMsg.classList.remove('hidden');
+                setTimeout(() => statusMsg.classList.add('hidden'), 3000);
+                resetTimer(); // Réinitialiser le minuteur après une action
+
+            } catch (error) {
+                console.error('Error updating amount:', error);
+            }
+        }
+
+        fetchAmount();
+        setInterval(fetchAmount, 5000);
+    </script>
+</body>
+</html>
